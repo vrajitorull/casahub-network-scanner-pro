@@ -1,0 +1,3 @@
+CasaHub Network Scanner Pro 1.0.0
+13/13 teste automate trecute în Linux: detectarea prefixului local, ruta cea mai specifică, fallback /32, CIDR explicit, numărul de adrese, limită de interval, parser porturi, URL Proxmox/Portainer/CasaHub, descoperire TCP simulată cu ICMP blocat, anulare, CSV, conexiune TCP reală către socket local și interfață Qt (selecție IP, porturi, filtrare).
+Verificarea installerului, runtime-ului, rutelor și clienților pe un sistem Windows real nu a fost efectuată. 

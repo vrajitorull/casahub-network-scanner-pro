@@ -1,0 +1,5 @@
+build/
+deliver/
+launcher/payload.zip
+__pycache__/
+*.pyc
