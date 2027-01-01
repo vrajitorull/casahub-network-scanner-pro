@@ -1,0 +1,76 @@
+name: Publish CasaHub Network Scanner Pro v1.0.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-v1.0.0.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 83bdd157e95be15f60f8aa28e63ad69627a2b475
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Run automated tests
+        run: |
+          python -m pip install PySide6-Essentials==6.8.3 psutil==7.0.0
+          QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m unittest discover -s tests -v
+      - name: Download Windows runtime and dependencies
+        run: |
+          mkdir -p build/wheels build/tools deliver
+          curl --fail --location --retry 3 https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip -o build/python.zip
+          python -m pip download --only-binary=:all: --platform win_amd64 --python-version 312 --implementation cp --abi cp312 --dest build/wheels PySide6-Essentials==6.8.3 psutil==7.0.0
+          GOBIN="$PWD/build/tools" go install github.com/akavel/rsrc@v0.10.2
+      - name: Compile setup and portable
+        run: |
+          python build_native.py launcher
+          python build_payload.py
+          python build_native.py setup
+          file deliver/*.exe
+          unzip -t launcher/payload.zip
+          (cd deliver && sha256sum *.exe > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: casahub-network-scanner-1.0.0
+          path: |
+            deliver/CasaHub-Network-Scanner-Pro-Setup-1.0.0.exe
+            deliver/CasaHub-Network-Scanner-Pro-Portable-1.0.0.exe
+            deliver/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: casahub-network-scanner-1.0.0
+          path: release
+      - name: Publish verified release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd release
+          sha256sum --check SHA256SUMS.txt
+          gh release create v1.0.0 \
+            --repo "$GITHUB_REPOSITORY" \
+            --target 83bdd157e95be15f60f8aa28e63ad69627a2b475 \
+            --title "CasaHub Network Scanner Pro 1.0.0" \
+            --notes "Windows 10/11 x64. Scanner IPv4/ICMP/TCP, detectare prefix din adaptoare și rute, acces rapid Proxmox/Portainer/Home Assistant/SSH/RDP/SMB, porturi personalizate, CSV și istoric. Installer cu dezinstalator și portabil fără instalare. Scanează numai rețele autorizate. Serviciile sunt estimate după port. Executabile nesemnate; testarea efectivă pe Windows rămâne necesară." \
+            --draft \
+            CasaHub-Network-Scanner-Pro-Setup-1.0.0.exe \
+            CasaHub-Network-Scanner-Pro-Portable-1.0.0.exe \
+            SHA256SUMS.txt
+          gh release edit v1.0.0 --repo "$GITHUB_REPOSITORY" --draft=false --latest
